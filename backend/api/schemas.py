@@ -1,10 +1,13 @@
 """Request bodies."""
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 MAX_CODE_CHARS = 100_000
+MAX_CHAT_MSG_CHARS = 12_000
+MAX_CHAT_HISTORY = 30
 
 
 class RegisterIn(BaseModel):
@@ -37,3 +40,35 @@ class LoginIn(BaseModel):
 class AnalyzeIn(BaseModel):
     code: str = Field(max_length=MAX_CODE_CHARS)
     filename: str | None = Field(default=None, max_length=120)
+    save_to_history: bool = True
+
+
+class FixIn(BaseModel):
+    code: str = Field(max_length=MAX_CODE_CHARS)
+
+
+class ChatMessageIn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=MAX_CHAT_MSG_CHARS)
+
+    @field_validator("content")
+    @classmethod
+    def _non_blank(cls, v):
+        v = v.strip()
+        if not v:
+            raise ValueError("Message content cannot be empty.")
+        return v
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=MAX_CHAT_MSG_CHARS)
+    history: list[ChatMessageIn] = Field(default_factory=list, max_length=MAX_CHAT_HISTORY)
+    language: Literal["en", "ar"] = "en"
+
+    @field_validator("message")
+    @classmethod
+    def _non_blank_msg(cls, v):
+        v = v.strip()
+        if not v:
+            raise ValueError("Enter a message before sending.")
+        return v

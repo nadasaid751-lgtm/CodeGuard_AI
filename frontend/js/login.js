@@ -34,6 +34,7 @@ function applyAuthTexts() {
     document.getElementById("auth-title").textContent = t("auth_register_title");
     document.getElementById("auth-sub").textContent = t("auth_register_sub");
   }
+  bindPasswordToggles(document);
 }
 
 function showForm(name) {

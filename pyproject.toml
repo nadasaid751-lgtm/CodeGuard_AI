@@ -9,7 +9,8 @@ dependencies = [
     "PyJWT>=2.7,<3.0",
     "pylint>=4.1,<5.0",
     "bandit==1.9.4",
-    "psycopg[binary]>=3.2,<4.0"
+    "psycopg[binary]>=3.2,<4.0",
+    "httpx>=0.27"
 ]
 
 [tool.vercel]

@@ -61,6 +61,29 @@ const ICON_MOON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 const ICON_SUN = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
 const ICON_LANG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
 const ICON_MENU = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>`;
+const ICON_EYE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const ICON_EYE_OFF = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+function bindPasswordToggles(root = document) {
+  const { t } = window.cgI18n;
+  root.querySelectorAll(".pw-toggle").forEach(btn => {
+    const input = btn.closest(".pw-wrap")?.querySelector("input");
+    if (!input) return;
+    const sync = () => {
+      const visible = input.type === "text";
+      btn.innerHTML = visible ? ICON_EYE_OFF : ICON_EYE;
+      btn.setAttribute("aria-label", visible ? t("pw_hide") : t("pw_show"));
+      btn.setAttribute("title", visible ? t("pw_hide") : t("pw_show"));
+      btn.setAttribute("aria-pressed", String(visible));
+    };
+    btn.onclick = () => {
+      input.type = input.type === "password" ? "text" : "password";
+      sync();
+      input.focus();
+    };
+    sync();
+  });
+}
 
 let _sidebarActive = "analyze";
 
@@ -150,17 +173,19 @@ function openAccountModal(initialTab = "profile") {
         <form id="acc-create-form" ${tab !== "create" ? "hidden" : ""}>
           <label class="field"><span>${esc(t("account_username"))}</span><input id="acc-reg-user" required minlength="3" maxlength="30" autocomplete="username"><small>${esc(t("auth_user_hint"))}</small></label>
           <label class="field"><span>${esc(t("account_email"))}</span><input id="acc-reg-email" type="email" required autocomplete="email"></label>
-          <label class="field"><span>${esc(t("auth_password"))}</span><input id="acc-reg-pw" type="password" required minlength="8" autocomplete="new-password"><small>${esc(t("auth_pw_hint"))}</small></label>
-          <label class="field"><span>${esc(t("auth_confirm_pw"))}</span><input id="acc-reg-pw2" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label class="field"><span>${esc(t("auth_password"))}</span><div class="pw-wrap"><input id="acc-reg-pw" type="password" required minlength="8" autocomplete="new-password"><button type="button" class="pw-toggle"></button></div><small>${esc(t("auth_pw_hint"))}</small></label>
+          <label class="field"><span>${esc(t("auth_confirm_pw"))}</span><div class="pw-wrap"><input id="acc-reg-pw2" type="password" required minlength="8" autocomplete="new-password"><button type="button" class="pw-toggle"></button></div></label>
           <button type="submit" class="btn btn-primary" style="width:100%">${esc(t("account_tab_create"))}</button>
         </form>
 
         <form id="acc-switch-form" ${tab !== "switch" ? "hidden" : ""}>
           <label class="field"><span>${esc(t("auth_user_or_email"))}</span><input id="acc-log-id" required autocomplete="username"></label>
-          <label class="field"><span>${esc(t("auth_password"))}</span><input id="acc-log-pw" type="password" required autocomplete="current-password"></label>
+          <label class="field"><span>${esc(t("auth_password"))}</span><div class="pw-wrap"><input id="acc-log-pw" type="password" required autocomplete="current-password"><button type="button" class="pw-toggle"></button></div></label>
           <button type="submit" class="btn btn-primary" style="width:100%">${esc(t("auth_tab_login"))}</button>
         </form>
       </div>`;
+
+    bindPasswordToggles(modal);
 
     modal.querySelector("#acc-close").onclick = () => { modal.hidden = true; };
     modal.querySelectorAll("[data-acctab]").forEach(b => {
@@ -284,6 +309,7 @@ function renderSidebarShell() {
       </div>
       <nav class="sb-nav" aria-label="Main">
         <a href="dashboard.html" ${active === "analyze" ? 'aria-current="page"' : ""}>${esc(t("nav_analyze"))}</a>
+        <a href="assistant.html" ${active === "assistant" ? 'aria-current="page"' : ""}>${esc(t("nav_assistant"))}</a>
         <a href="history.html" ${active === "history" ? 'aria-current="page"' : ""}>${esc(t("nav_history"))}</a>
       </nav>
     </div>

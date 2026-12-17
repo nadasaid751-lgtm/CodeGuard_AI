@@ -44,15 +44,15 @@
 
       <form id="login-form" autocomplete="on">
         <label class="field"><span id="lbl-login-id">Username or email</span><input id="login_id" required autocomplete="username"></label>
-        <label class="field"><span id="lbl-login-pw">Password</span><input id="login_pw" type="password" required autocomplete="current-password"></label>
+        <label class="field"><span id="lbl-login-pw">Password</span><div class="pw-wrap"><input id="login_pw" type="password" required autocomplete="current-password"><button type="button" class="pw-toggle"></button></div></label>
         <button class="btn btn-primary" id="btn-login-submit" type="submit">Sign in</button>
       </form>
 
       <form id="register-form" autocomplete="on" hidden>
         <label class="field"><span id="lbl-reg-user">Username</span><input id="reg_user" required minlength="3" maxlength="30" autocomplete="username"><small id="hint-reg-user">Letters, numbers, dot, dash, underscore.</small></label>
         <label class="field"><span id="lbl-reg-email">Email</span><input id="reg_email" type="email" required autocomplete="email"></label>
-        <label class="field"><span id="lbl-reg-pw">Password</span><input id="reg_pw" type="password" required minlength="8" autocomplete="new-password"><small id="hint-reg-pw">At least 8 characters.</small></label>
-        <label class="field"><span id="lbl-reg-pw2">Confirm password</span><input id="reg_pw2" type="password" required minlength="8" autocomplete="new-password"></label>
+        <label class="field"><span id="lbl-reg-pw">Password</span><div class="pw-wrap"><input id="reg_pw" type="password" required minlength="8" autocomplete="new-password"><button type="button" class="pw-toggle"></button></div><small id="hint-reg-pw">At least 8 characters.</small></label>
+        <label class="field"><span id="lbl-reg-pw2">Confirm password</span><div class="pw-wrap"><input id="reg_pw2" type="password" required minlength="8" autocomplete="new-password"><button type="button" class="pw-toggle"></button></div></label>
         <button class="btn btn-gold" id="btn-reg-submit" type="submit">Create account</button>
       </form>
     </div>

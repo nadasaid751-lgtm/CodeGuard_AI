@@ -6,11 +6,12 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from core.orchestrator import run_analysis
+from utils.code_fixer import fix_code
 from utils.report_generator import generate_report, report_to_text
 
 from .db import connect
 from .deps import current_user
-from .schemas import AnalyzeIn
+from .schemas import AnalyzeIn, FixIn
 
 router = APIRouter(prefix="/api", tags=["analysis"])
 
@@ -54,6 +55,19 @@ def analyze(body: AnalyzeIn, user=Depends(current_user)):
     analysis = run_analysis(body.code)
     report = generate_report(analysis)
 
+    if not body.save_to_history:
+        return {
+            "id": None,
+            "created_at": None,
+            "filename": body.filename,
+            "status": analysis["status"],
+            "message": analysis["message"],
+            "code": body.code,
+            "report": report,
+            "report_text": report_to_text(report),
+            "saved": False,
+        }
+
     with connect() as conn:
         row = conn.execute(
             """
@@ -72,7 +86,16 @@ def analyze(body: AnalyzeIn, user=Depends(current_user)):
             ),
         ).fetchone()
 
-    return _detail(row)
+    detail = _detail(row)
+    detail["saved"] = True
+    return detail
+
+
+@router.post("/fix")
+def generate_fixed_code(body: FixIn, user=Depends(current_user)):
+    if not body.code.strip():
+        raise HTTPException(400, "Paste or upload some Python code first.")
+    return fix_code(body.code)
 
 
 @router.get("/history")

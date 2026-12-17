@@ -1,4 +1,4 @@
-/* Draws a report (the object returned by the API) into a container with AR/EN explanations. */
+/* Draws a report (the object returned by the API) into a container with AR/EN explanations and Generate Fixed Code. */
 const SECTIONS = [
   ["bugs", "tab_bugs"],
   ["security", "tab_security"],
@@ -15,7 +15,7 @@ function issueHtml(item, withCode) {
       <span class="ln">${esc(t("report_line"))} ${esc(item.line)}</span><strong>${esc(tr.issue)}</strong></summary>
     <div class="body"><p>${esc(tr.description)}</p>
       <p><strong>${esc(t("report_suggestion"))}</strong> ${esc(tr.suggestion)}</p>
-      ${withCode && item.optimized_code ? `<pre class="block">${esc(item.optimized_code)}</pre>` : ""}</div>
+      ${withCode && item.optimized_code ? `<pre class="block" dir="ltr">${esc(item.optimized_code)}</pre>` : ""}</div>
   </details>`;
 }
 
@@ -30,6 +30,77 @@ function sectionHtml(name, sec) {
   }
   if (!sec.issues.length) return html + `<div class="empty">${esc(t("report_no_findings"))}</div>`;
   return html + sec.issues.map(i => issueHtml(i, name === "optimization")).join("");
+}
+
+function _fixedFilename(originalName) {
+  if (!originalName) return "fixed_code.py";
+  const base = String(originalName).replace(/\.py$/i, "");
+  return `${base}_fixed.py`;
+}
+
+function renderFixedPanel(container, fixedRes, filename) {
+  const { t, getLang } = window.cgI18n;
+  if (!container || !fixedRes) return;
+  const lang = getLang();
+  const changes = fixedRes.changes || [];
+  const notes = fixedRes.notes || [];
+
+  const changesHtml = changes.length
+    ? `<div class="fixed-changes"><strong>${esc(t("fixed_changes_title"))}:</strong><ul>${changes.map(c =>
+        `<li>${esc(lang === "ar" ? c.summary_ar : c.summary_en)}</li>`
+      ).join("")}</ul></div>`
+    : "";
+
+  const notesHtml = notes.length
+    ? `<div class="msg msg-warn">${notes.map(n => `<div>${esc(lang === "ar" ? n.ar : n.en)}</div>`).join("")}</div>`
+    : "";
+
+  const fixedCode = String(fixedRes.fixed_code ?? "").replace(/\r\n?/g, "\n");
+
+  container.innerHTML = `
+    <div class="card fixed-card">
+      <div class="fixed-head">
+        <h3>${esc(t("fixed_title"))}</h3>
+        <div class="fixed-btns">
+          <button type="button" class="btn btn-primary btn-sm" id="fix-dl-btn">${esc(t("btn_download_fixed"))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="fix-copy-btn">${esc(t("btn_copy_fixed"))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="fix-use-btn">${esc(t("btn_use_fixed"))}</button>
+        </div>
+      </div>
+      ${notesHtml}
+      ${changesHtml}
+      <pre class="block fixed-code-block" dir="ltr" style="white-space:pre;tab-size:4;"><code id="fix-code-pre" style="display:block;white-space:pre;"></code></pre>
+    </div>`;
+
+  container.querySelector("#fix-code-pre").textContent = fixedCode;
+
+  container.querySelector("#fix-dl-btn").onclick = () => {
+    downloadText(fixedCode, _fixedFilename(filename));
+  };
+  const copyBtn = container.querySelector("#fix-copy-btn");
+  copyBtn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(fixedCode);
+      copyBtn.textContent = t("fixed_copied");
+      setTimeout(() => { copyBtn.textContent = t("btn_copy_fixed"); }, 1500);
+    } catch {
+      downloadText(fixedCode, _fixedFilename(filename));
+    }
+  };
+  container.querySelector("#fix-use-btn").onclick = () => {
+    const codeBox = document.getElementById("code");
+    if (codeBox) {
+      codeBox.value = fixedCode;
+      codeBox.dispatchEvent(new Event("input"));
+      codeBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      sessionStorage.setItem("codeguard_reopen", JSON.stringify({
+        code: fixedCode,
+        filename: _fixedFilename(filename),
+      }));
+      location.href = "dashboard.html";
+    }
+  };
 }
 
 function renderReport(report, root, opts = {}) {
@@ -50,7 +121,8 @@ function renderReport(report, root, opts = {}) {
     }).join("")}</div>
     <div class="tab-body" id="panel" role="tabpanel"></div>
     <div class="reco"><h3>${esc(t("reco_title"))}</h3><ul>${report.recommendation.map(n => `<li>${esc(translateRecommendation(n))}</li>`).join("")}</ul></div>
-    <div class="report-actions"></div>`;
+    <div class="report-actions"></div>
+    <div class="fixed-slot" id="fixed-slot"></div>`;
 
   const panel = root.querySelector("#panel");
   const show = name => {
@@ -61,5 +133,37 @@ function renderReport(report, root, opts = {}) {
   };
   root.querySelectorAll(".tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
   show(initialTab);
-  return root.querySelector(".report-actions");
+
+  const actions = root.querySelector(".report-actions");
+  const fixedSlot = root.querySelector("#fixed-slot");
+
+  if (opts.code) {
+    const fixBtn = document.createElement("button");
+    fixBtn.type = "button";
+    fixBtn.className = "btn btn-primary";
+    fixBtn.id = "gen-fix-btn";
+    fixBtn.textContent = t("btn_generate_fix");
+    fixBtn.onclick = async () => {
+      fixBtn.disabled = true;
+      fixBtn.innerHTML = `<span class="spin"></span>${esc(t("btn_generating_fix"))}`;
+      try {
+        const res = await api("/fix", { method: "POST", body: { code: opts.code } });
+        if (typeof opts.onFixed === "function") opts.onFixed(res);
+        renderFixedPanel(fixedSlot, res, opts.filename);
+        fixedSlot.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (err) {
+        fixedSlot.innerHTML = `<div class="msg msg-error" style="margin-top:1rem">${esc(err.message)}</div>`;
+      } finally {
+        fixBtn.disabled = false;
+        fixBtn.textContent = t("btn_generate_fix");
+      }
+    };
+    actions.appendChild(fixBtn);
+  }
+
+  if (opts.fixedData) {
+    renderFixedPanel(fixedSlot, opts.fixedData, opts.filename);
+  }
+
+  return actions;
 }

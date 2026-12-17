@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Assistant - CodeGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Cairo:wght@500;700;800&family=Figtree:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/i18n.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="app-main">
+    <header class="mobile-bar" id="mobile-bar"></header>
+    <main class="page chat-page">
+      <div class="page-head">
+        <div>
+          <h1 id="chat-title">AI Assistant</h1>
+          <p id="chat-sub">Powered by Groq.</p>
+        </div>
+        <div class="chat-head-actions">
+          <button class="btn btn-ghost btn-sm" id="chat-new-btn" type="button">New Chat</button>
+          <button class="btn btn-danger btn-sm" id="chat-clear-btn" type="button">Clear Conversation</button>
+        </div>
+      </div>
+
+      <section class="card chat-card" aria-label="AI Assistant Chat">
+        <div class="chat-messages" id="chat-messages" aria-live="polite"></div>
+
+        <form class="chat-composer" id="chat-form">
+          <textarea
+            class="chat-input"
+            id="chat-input"
+            rows="2"
+            maxlength="12000"
+            placeholder="Ask a question or paste your code here..."
+          ></textarea>
+          <div class="chat-composer-bar">
+            <span class="chat-hint" id="chat-hint">Press Enter to send · Shift+Enter for a new line</span>
+            <button class="btn btn-primary" id="chat-send-btn" type="submit">Send</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="js/common.js"></script>
+<script src="js/markdown.js"></script>
+<script src="js/assistant.js"></script>
+</body>
+</html>

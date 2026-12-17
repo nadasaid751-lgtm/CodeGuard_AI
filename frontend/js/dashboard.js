@@ -5,10 +5,12 @@ const { t } = window.cgI18n;
 const codeBox = document.getElementById("code");
 const fileInput = document.getElementById("file");
 const runBtn = document.getElementById("run");
+const saveHistoryBox = document.getElementById("save-history");
 const statusBox = document.getElementById("status");
 const results = document.getElementById("results");
 let filename = null;
 let lastData = null;
+let lastFixed = null;
 let lastStatus = null; // { key, suffix, kind }
 
 const SAMPLE = `import subprocess
@@ -50,8 +52,17 @@ function renderGuide() {
 function renderDashboardReport() {
   if (!lastData) return;
   const activeTab = results.dataset.activeTab || "bugs";
-  const actions = renderReport(lastData.report, results, { activeTab });
-  actions.innerHTML = `<button class="btn btn-ghost" id="dl" type="button">${esc(t("btn_download"))}</button> <a class="btn btn-ghost" href="history.html">${esc(t("btn_open_history"))}</a>`;
+  const actions = renderReport(lastData.report, results, {
+    activeTab,
+    code: lastData.code,
+    filename: lastData.filename,
+    fixedData: lastFixed,
+    onFixed: (res) => { lastFixed = res; },
+  });
+  actions.insertAdjacentHTML(
+    "beforeend",
+    `<button class="btn btn-ghost" id="dl" type="button">${esc(t("btn_download"))}</button> <a class="btn btn-ghost" href="history.html">${esc(t("btn_open_history"))}</a>`
+  );
   document.getElementById("dl").onclick = () => downloadText(lastData.report_text, "codeguard_report.txt");
 }
 
@@ -63,6 +74,7 @@ function applyDashboardTexts() {
   document.getElementById("sample").textContent = t("btn_sample");
   document.getElementById("clear").textContent = t("btn_clear");
   document.getElementById("code-lbl").textContent = t("code_label");
+  document.getElementById("save-history-lbl").textContent = t("save_history_label");
   codeBox.placeholder = t("code_placeholder");
   if (!runBtn.disabled) runBtn.textContent = t("btn_start");
   renderGuide();
@@ -89,16 +101,22 @@ fileInput.onchange = async () => {
   fileInput.value = "";
 };
 document.getElementById("sample").onclick = () => { codeBox.value = SAMPLE; filename = "sample.py"; updateCount(); setStatus(""); };
-document.getElementById("clear").onclick = () => { codeBox.value = ""; filename = null; lastData = null; results.innerHTML = ""; setStatus(""); updateCount(); };
+document.getElementById("clear").onclick = () => { codeBox.value = ""; filename = null; lastData = null; lastFixed = null; results.innerHTML = ""; setStatus(""); updateCount(); };
 
 runBtn.onclick = async () => {
   if (!codeBox.value.trim()) { setStatus(t("err_empty_code"), "warn", { key: "err_empty_code", kind: "warn" }); return; }
   runBtn.disabled = true; runBtn.innerHTML = `<span class="spin"></span>${esc(t("btn_analyzing"))}`; setStatus("");
+  lastFixed = null;
   try {
-    const data = await api("/analyze", { method: "POST", body: { code: codeBox.value, filename } });
+    const saveToHistory = saveHistoryBox ? saveHistoryBox.checked : true;
+    const data = await api("/analyze", {
+      method: "POST",
+      body: { code: codeBox.value, filename, save_to_history: saveToHistory },
+    });
     lastData = data;
     if (data.status === "partial") setStatus(t("status_partial") + data.message, "warn", { key: "status_partial", suffix: data.message, kind: "warn" });
     else if (data.status === "failed") setStatus(data.message, "error");
+    else if (data.saved === false) setStatus(t("status_not_saved"), "ok", { key: "status_not_saved", kind: "ok" });
     else setStatus(t("status_saved"), "ok", { key: "status_saved", kind: "ok" });
     renderDashboardReport();
     results.scrollIntoView({ behavior: "smooth", block: "start" });

@@ -21,6 +21,7 @@ if BACKEND_DIR not in sys.path:
 
 from .routes_analysis import router as analysis_router
 from .routes_auth import router as auth_router
+from .routes_chat import router as chat_router
 
 FRONTEND_DIR = os.path.join(os.path.dirname(BACKEND_DIR), "frontend")
 
@@ -40,6 +41,7 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"],
 
 app.include_router(auth_router)
 app.include_router(analysis_router)
+app.include_router(chat_router)
 
 
 @app.get("/api/health")

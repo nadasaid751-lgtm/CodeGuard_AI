@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Cairo:wght@500;700;800&family=Figtree:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=20261217">
   <script src="js/i18n.js"></script>
 </head>
 <body>
@@ -43,6 +43,10 @@
         <textarea class="code" id="code" dir="ltr" spellcheck="false" placeholder="Paste your Python code here"></textarea>
         <div class="run-row">
           <button class="btn btn-primary" id="run" type="button">Start analysis</button>
+          <label class="save-toggle">
+            <input type="checkbox" id="save-history" checked>
+            <span id="save-history-lbl">Save to history</span>
+          </label>
           <div class="msg" id="status" role="status" hidden style="margin:0"></div>
         </div>
       </div>
@@ -51,7 +55,7 @@
   </div>
 </div>
 <script src="js/common.js"></script>
-<script src="js/report.js"></script>
+<script src="js/report.js?v=20261217"></script>
 <script src="js/dashboard.js"></script>
 </body>
 </html>
