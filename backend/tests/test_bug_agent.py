@@ -1,50 +1,97 @@
+
 from agents.bug_agent import analyze_bugs
-import json
-# Test 1: Clean Python code
-clean_code = """
+
+
+def test_clean_code():
+    code = """
 def add_numbers(a, b):
     return a + b
 
 print(add_numbers(5, 10))
 """
-# Test 2: Unused variable
-unused_code = """
+    assert analyze_bugs(code) == []
+
+
+def test_unused_variable():
+    code = """
 def calculate():
     x = 10
     unused = 50
     return x
 """
-# Test 3: Syntax Error
-syntax_error_code = """
+    results = analyze_bugs(code)
+    assert any(issue["issue"] == "W0612" for issue in results)
+
+
+def test_syntax_error():
+    code = """
 def hello():
     print("Hello"
 """
-# Test 4: Empty code
-empty_code = ""
-# Test 5: Undefined variable
-undefined_code = """
+    results = analyze_bugs(code)
+    assert any(issue["issue"] == "Syntax Error" for issue in results)
+
+
+def test_empty_code():
+    assert analyze_bugs("") == []
+
+
+def test_undefined_variable():
+    code = """
 def calculate():
     return x + 10
 """
-# Test 6: Multiple issues
-multiple_issues_code = """
+    results = analyze_bugs(code)
+    assert any(issue["issue"] == "E0602" for issue in results)
+
+
+def test_multiple_issues():
+    code = """
 def calculate():
     unused = 10
     return x
 """
-tests = [
-    ("Clean Code", clean_code),
-    ("Unused Variable", unused_code),
-    ("Syntax Error", syntax_error_code),
-    ("Empty Code", empty_code),
-    ("Undefined Variable", undefined_code),
-    ("Multiple Issues", multiple_issues_code)
-]
-for test_name, code in tests:
-    print("\n" + "=" * 50)
-    print(f"TEST: {test_name}")
-    print("=" * 50)
-
     results = analyze_bugs(code)
+    issue_ids = [issue["issue"] for issue in results]
 
-    print(json.dumps(results, indent=4, ensure_ascii=False))
+    assert "E0602" in issue_ids
+    assert "W0612" in issue_ids
+
+
+def test_division_by_zero():
+    results = analyze_bugs("result = 10 / 0")
+    assert any(issue["issue"] == "Division By Zero" for issue in results)
+
+
+def test_string_integer_type_mismatch():
+    code = 'age = "30"\ntotal = age + 5'
+    results = analyze_bugs(code)
+    assert any(issue["issue"] == "Type Mismatch" for issue in results)
+
+
+def test_print_string_integer_type_mismatch():
+    results = analyze_bugs('print("Age: " + 30)')
+    assert any(issue["issue"] == "Type Mismatch" for issue in results)
+
+
+def test_type_mismatch_inside_function():
+    code = '''
+def calculate():
+    age = "30"
+    return age + 5
+'''
+    results = analyze_bugs(code)
+    assert any(issue["issue"] == "Type Mismatch" for issue in results)
+
+
+def test_type_inference_does_not_leak_between_functions():
+    code = '''
+def first():
+    age = "30"
+
+def second():
+    age = 30
+    return age + 5
+'''
+    results = analyze_bugs(code)
+    assert not any(issue["issue"] == "Type Mismatch" for issue in results)
