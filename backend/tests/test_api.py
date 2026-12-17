@@ -10,14 +10,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from api.main import app  # noqa: E402
+from api.db import connect
+
 
 CODE = "import subprocess\nsubprocess.call('ls', shell=True)\n"
 
 
 @pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("CODEGUARD_DATA_DIR", str(tmp_path))
+def client(monkeypatch):
+    test_url = os.environ.get("TEST_DATABASE_URL")
+    if not test_url:
+        pytest.skip("TEST_DATABASE_URL is not set")
+
+    monkeypatch.setenv("DATABASE_URL", test_url)
+
     with TestClient(app) as c:
+        with connect() as conn:
+            conn.execute("TRUNCATE TABLE analyses, users RESTART IDENTITY CASCADE")
         yield c
 
 

@@ -1,3 +1,4 @@
+
 """Run an analysis and manage the user's history."""
 
 import json
@@ -17,20 +18,31 @@ router = APIRouter(prefix="/api", tags=["analysis"])
 def _detail(row):
     report = json.loads(row["report_json"])
     return {
-        "id": row["id"], "created_at": row["created_at"], "filename": row["filename"],
-        "status": row["status"], "message": row["message"], "code": row["code"],
-        "report": report, "report_text": report_to_text(report),
+        "id": row["id"],
+        "created_at": row["created_at"],
+        "filename": row["filename"],
+        "status": row["status"],
+        "message": row["message"],
+        "code": row["code"],
+        "report": report,
+        "report_text": report_to_text(report),
     }
 
 
 def _list_item(row):
     report = json.loads(row["report_json"])
     code = row["code"]
+
     return {
-        "id": row["id"], "created_at": row["created_at"], "filename": row["filename"],
-        "status": row["status"], "summary": report["summary"],
+        "id": row["id"],
+        "created_at": row["created_at"],
+        "filename": row["filename"],
+        "status": row["status"],
+        "summary": report["summary"],
         "lines": len(code.splitlines()),
-        "preview": next((ln.strip() for ln in code.splitlines() if ln.strip()), "")[:80],
+        "preview": next(
+            (ln.strip() for ln in code.splitlines() if ln.strip()), ""
+        )[:80],
     }
 
 
@@ -38,45 +50,84 @@ def _list_item(row):
 def analyze(body: AnalyzeIn, user=Depends(current_user)):
     if not body.code.strip():
         raise HTTPException(400, "Paste or upload some Python code first.")
-    analysis = run_analysis(body.code)  # the code is analyzed, never executed
+
+    analysis = run_analysis(body.code)
     report = generate_report(analysis)
+
     with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO analyses (user_id, filename, code, status, message, report_json) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (user["id"], body.filename, body.code, analysis["status"],
-             analysis["message"], json.dumps(report, default=str)))
-        row = conn.execute("SELECT * FROM analyses WHERE id = ?", (cur.lastrowid,)).fetchone()
+        row = conn.execute(
+            """
+            INSERT INTO analyses
+                (user_id, filename, code, status, message, report_json)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING *
+            """,
+            (
+                user["id"],
+                body.filename,
+                body.code,
+                analysis["status"],
+                analysis["message"],
+                json.dumps(report, default=str),
+            ),
+        ).fetchone()
+
     return _detail(row)
 
 
 @router.get("/history")
-def history(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
-            user=Depends(current_user)):
+def history(
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    user=Depends(current_user),
+):
     with connect() as conn:
         total = conn.execute(
-            "SELECT COUNT(*) FROM analyses WHERE user_id = ?", (user["id"],)).fetchone()[0]
+            "SELECT COUNT(*) AS total FROM analyses WHERE user_id = %s",
+            (user["id"],),
+        ).fetchone()["total"]
+
         rows = conn.execute(
-            "SELECT * FROM analyses WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-            (user["id"], limit, offset)).fetchall()
-    return {"total": total, "items": [_list_item(r) for r in rows]}
+            """
+            SELECT * FROM analyses
+            WHERE user_id = %s
+            ORDER BY id DESC
+            LIMIT %s OFFSET %s
+            """,
+            (user["id"], limit, offset),
+        ).fetchall()
+
+    return {"total": total, "items": [_list_item(row) for row in rows]}
 
 
 @router.get("/history/{analysis_id}")
 def history_item(analysis_id: int, user=Depends(current_user)):
     with connect() as conn:
-        row = conn.execute("SELECT * FROM analyses WHERE id = ? AND user_id = ?",
-                           (analysis_id, user["id"])).fetchone()
+        row = conn.execute(
+            """
+            SELECT * FROM analyses
+            WHERE id = %s AND user_id = %s
+            """,
+            (analysis_id, user["id"]),
+        ).fetchone()
+
     if row is None:
         raise HTTPException(404, "Analysis not found.")
+
     return _detail(row)
 
 
 @router.delete("/history/{analysis_id}", status_code=204)
 def delete_item(analysis_id: int, user=Depends(current_user)):
     with connect() as conn:
-        cur = conn.execute("DELETE FROM analyses WHERE id = ? AND user_id = ?",
-                           (analysis_id, user["id"]))
+        cur = conn.execute(
+            """
+            DELETE FROM analyses
+            WHERE id = %s AND user_id = %s
+            """,
+            (analysis_id, user["id"]),
+        )
+
     if cur.rowcount == 0:
         raise HTTPException(404, "Analysis not found.")
 
@@ -84,4 +135,7 @@ def delete_item(analysis_id: int, user=Depends(current_user)):
 @router.delete("/history", status_code=204)
 def clear_history(user=Depends(current_user)):
     with connect() as conn:
-        conn.execute("DELETE FROM analyses WHERE user_id = ?", (user["id"],))
+        conn.execute(
+            "DELETE FROM analyses WHERE user_id = %s",
+            (user["id"],),
+        )
