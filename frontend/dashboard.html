@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analyze - CodeGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Cairo:wght@500;700;800&family=Figtree:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/i18n.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="app-main">
+    <header class="mobile-bar" id="mobile-bar"></header>
+    <main class="page">
+      <div class="page-head">
+        <div>
+          <h1 id="dash-title">Analyze your code</h1>
+          <p id="dash-sub">Paste Python code or upload a .py file. Each analysis is saved to your history.</p>
+        </div>
+      </div>
+
+      <details class="card guide-box" id="guide-box">
+        <summary id="guide-toggle">How the explanation works</summary>
+        <div class="guide-body">
+          <p id="guide-intro"></p>
+          <div class="guide-grid" id="guide-grid"></div>
+        </div>
+      </details>
+
+      <div class="card">
+        <div class="editor-bar">
+          <button class="btn btn-ghost btn-sm" id="pick" type="button">Upload .py file</button>
+          <button class="btn btn-ghost btn-sm" id="sample" type="button">Load an example</button>
+          <button class="btn btn-ghost btn-sm" id="clear" type="button">Clear</button>
+          <span class="grow"></span><span class="count" id="count">0 lines</span>
+          <input type="file" id="file" accept=".py" hidden>
+        </div>
+        <label for="code" class="sr" id="code-lbl" style="position:absolute;left:-9999px">Python code</label>
+        <textarea class="code" id="code" dir="ltr" spellcheck="false" placeholder="Paste your Python code here"></textarea>
+        <div class="run-row">
+          <button class="btn btn-primary" id="run" type="button">Start analysis</button>
+          <div class="msg" id="status" role="status" hidden style="margin:0"></div>
+        </div>
+      </div>
+      <section id="results" aria-live="polite"></section>
+    </main>
+  </div>
+</div>
+<script src="js/common.js"></script>
+<script src="js/report.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

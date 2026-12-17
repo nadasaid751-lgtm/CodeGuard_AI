@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - CodeGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Cairo:wght@500;700;800&family=Figtree:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/i18n.js"></script>
+</head>
+<body>
+<main class="auth">
+  <section class="auth-side">
+    <a class="brand" href="index.html"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 35 8v11c0 9.2-6.3 16.2-15 19C11.3 35.2 5 28.2 5 19V8z" fill="#4A2088" stroke="#FFFFFF" stroke-width="2.5"/><path d="m13 20.5 5 5 9-11" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CodeGuard AI</span></a>
+    <div>
+      <h1 id="hero-title">Catch bugs and security holes before your reviewer does.</h1>
+      <p id="hero-desc">Four agents read your Python code and explain every finding with a suggested fix. Your code is analyzed, never run.</p>
+    </div>
+    <div class="snippet" aria-hidden="true" dir="ltr">
+      <div class="row"><span class="n">1</span><span><span class="kw">import</span> subprocess</span></div>
+      <div class="row"><span class="n">2</span></div>
+      <div class="row"><span class="n">3</span><span><span class="kw">def</span> <span class="fn">backup</span>(path):</span></div>
+      <div class="row hit"><span class="n">4</span><span>    subprocess.call(<span class="str">"tar czf b.tgz "</span> + path, shell=<span class="kw">True</span>)</span></div>
+      <div class="note" id="snippet-note">Security: shell=True lets a crafted path run other commands.</div>
+      <div class="row"><span class="n">5</span><span>    <span class="kw">return</span> <span class="kw">True</span></span></div>
+    </div>
+  </section>
+
+  <section class="auth-main">
+    <div class="auth-box">
+      <div class="auth-controls">
+        <button type="button" class="btn btn-ghost btn-sm" id="auth-theme-btn"></button>
+        <button type="button" class="btn btn-ghost btn-sm" id="auth-lang-btn"></button>
+      </div>
+      <h2 id="auth-title">Welcome back</h2>
+      <p class="sub" id="auth-sub">Sign in to see your analyses and history.</p>
+      <div class="switch" role="tablist">
+        <button type="button" role="tab" id="tab-btn-login" data-form="login" aria-selected="true">Sign in</button>
+        <button type="button" role="tab" id="tab-btn-register" data-form="register" aria-selected="false">Create account</button>
+      </div>
+      <div class="msg msg-error" id="auth-error" role="alert" hidden></div>
+
+      <form id="login-form" autocomplete="on">
+        <label class="field"><span id="lbl-login-id">Username or email</span><input id="login_id" required autocomplete="username"></label>
+        <label class="field"><span id="lbl-login-pw">Password</span><input id="login_pw" type="password" required autocomplete="current-password"></label>
+        <button class="btn btn-primary" id="btn-login-submit" type="submit">Sign in</button>
+      </form>
+
+      <form id="register-form" autocomplete="on" hidden>
+        <label class="field"><span id="lbl-reg-user">Username</span><input id="reg_user" required minlength="3" maxlength="30" autocomplete="username"><small id="hint-reg-user">Letters, numbers, dot, dash, underscore.</small></label>
+        <label class="field"><span id="lbl-reg-email">Email</span><input id="reg_email" type="email" required autocomplete="email"></label>
+        <label class="field"><span id="lbl-reg-pw">Password</span><input id="reg_pw" type="password" required minlength="8" autocomplete="new-password"><small id="hint-reg-pw">At least 8 characters.</small></label>
+        <label class="field"><span id="lbl-reg-pw2">Confirm password</span><input id="reg_pw2" type="password" required minlength="8" autocomplete="new-password"></label>
+        <button class="btn btn-gold" id="btn-reg-submit" type="submit">Create account</button>
+      </form>
+    </div>
+  </section>
+</main>
+<script src="js/common.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>
