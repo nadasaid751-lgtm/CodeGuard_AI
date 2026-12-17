@@ -43,8 +43,19 @@ class AnalyzeIn(BaseModel):
     save_to_history: bool = True
 
 
+class FixIssueIn(BaseModel):
+    section: str | None = Field(default=None, max_length=40)
+    line: int | str | None = None
+    severity: str | None = Field(default=None, max_length=40)
+    issue: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    suggestion: str | None = Field(default=None, max_length=2000)
+
+
 class FixIn(BaseModel):
     code: str = Field(max_length=MAX_CODE_CHARS)
+    issues: list[FixIssueIn] | None = Field(default=None, max_length=200)
+    language: Literal["en", "ar"] = "en"
 
 
 class ChatMessageIn(BaseModel):

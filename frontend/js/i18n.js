@@ -90,6 +90,7 @@
       btn_copy_fixed: "Copy code",
       fixed_copied: "Copied!",
       btn_use_fixed: "Open in editor",
+      fix_failed_no_changes: "Could not generate a corrected version that resolves the detected issues.",
       // AI Assistant
       chat_page_title: "AI Assistant - CodeGuard AI",
       chat_title: "AI Assistant",
@@ -238,6 +239,7 @@
       btn_copy_fixed: "نسخ الكود",
       fixed_copied: "تم النسخ!",
       btn_use_fixed: "فتح في المحرر",
+      fix_failed_no_changes: "تعذر توليد نسخة مصحّحة تعالج المشاكل المكتشفة.",
       // AI Assistant
       chat_page_title: "المساعد الذكي - CodeGuard AI",
       chat_title: "المساعد الذكي (AI Assistant)",

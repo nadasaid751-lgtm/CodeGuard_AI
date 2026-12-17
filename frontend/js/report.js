@@ -38,24 +38,51 @@ function _fixedFilename(originalName) {
   return `${base}_fixed.py`;
 }
 
+function _collectReportIssues(report) {
+  const list = [];
+  if (!report) return list;
+  for (const [secKey] of SECTIONS) {
+    const sec = report[secKey];
+    if (!sec || !Array.isArray(sec.issues)) continue;
+    for (const item of sec.issues) {
+      if (!item || typeof item !== "object") continue;
+      list.push({
+        section: secKey,
+        line: item.line ?? null,
+        severity: item.severity ? String(item.severity) : null,
+        issue: item.issue ? String(item.issue) : null,
+        description: item.description ? String(item.description) : null,
+        suggestion: item.suggestion ? String(item.suggestion) : null,
+      });
+    }
+  }
+  return list;
+}
+
 function renderFixedPanel(container, fixedRes, filename) {
   const { t, getLang } = window.cgI18n;
   if (!container || !fixedRes) return;
   const lang = getLang();
   const changes = fixedRes.changes || [];
   const notes = fixedRes.notes || [];
+  const fixedCode = String(fixedRes.fixed_code ?? "").replace(/\r\n?/g, "\n");
+
+  const notesHtml = notes.length
+    ? `<div class="msg msg-warn">${notes.map(n => `<div>${esc(lang === "ar" ? n.ar : n.en)}</div>`).join("")}</div>`
+    : "";
+
+  // Never display unchanged/original or empty code as Fixed Code
+  if (!fixedRes.changed || !fixedCode.trim()) {
+    container.innerHTML = notesHtml
+      || `<div class="msg msg-error" style="margin-top:1rem">${esc(t("fix_failed_no_changes"))}</div>`;
+    return;
+  }
 
   const changesHtml = changes.length
     ? `<div class="fixed-changes"><strong>${esc(t("fixed_changes_title"))}:</strong><ul>${changes.map(c =>
         `<li>${esc(lang === "ar" ? c.summary_ar : c.summary_en)}</li>`
       ).join("")}</ul></div>`
     : "";
-
-  const notesHtml = notes.length
-    ? `<div class="msg msg-warn">${notes.map(n => `<div>${esc(lang === "ar" ? n.ar : n.en)}</div>`).join("")}</div>`
-    : "";
-
-  const fixedCode = String(fixedRes.fixed_code ?? "").replace(/\r\n?/g, "\n");
 
   container.innerHTML = `
     <div class="card fixed-card">
@@ -146,12 +173,26 @@ function renderReport(report, root, opts = {}) {
     fixBtn.onclick = async () => {
       fixBtn.disabled = true;
       fixBtn.innerHTML = `<span class="spin"></span>${esc(t("btn_generating_fix"))}`;
+      fixedSlot.innerHTML = "";
       try {
-        const res = await api("/fix", { method: "POST", body: { code: opts.code } });
-        if (typeof opts.onFixed === "function") opts.onFixed(res);
-        renderFixedPanel(fixedSlot, res, opts.filename);
+        const res = await api("/fix", {
+          method: "POST",
+          body: {
+            code: opts.code,
+            issues: _collectReportIssues(report),
+            language: window.cgI18n.getLang(),
+          },
+        });
+        if (!res || !res.changed || !res.fixed_code || !String(res.fixed_code).trim()) {
+          if (typeof opts.onFixed === "function") opts.onFixed(null);
+          renderFixedPanel(fixedSlot, res || { changed: false, fixed_code: "", notes: [] }, opts.filename);
+        } else {
+          if (typeof opts.onFixed === "function") opts.onFixed(res);
+          renderFixedPanel(fixedSlot, res, opts.filename);
+        }
         fixedSlot.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch (err) {
+        if (typeof opts.onFixed === "function") opts.onFixed(null);
         fixedSlot.innerHTML = `<div class="msg msg-error" style="margin-top:1rem">${esc(err.message)}</div>`;
       } finally {
         fixBtn.disabled = false;

@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from core.orchestrator import run_analysis
 from utils.code_fixer import fix_code
-from utils.report_generator import generate_report, report_to_text
+from utils.grok_client import GrokAPIError, fix_code_with_ai
+from utils.report_generator import SECTIONS, generate_report, report_to_text
 
 from .db import connect
 from .deps import current_user
@@ -91,11 +92,59 @@ def analyze(body: AnalyzeIn, user=Depends(current_user)):
     return detail
 
 
+def _collect_issues_from_report(report: dict) -> list[dict]:
+    collected = []
+    for section in SECTIONS:
+        sec = report.get(section) or {}
+        for item in sec.get("issues") or []:
+            if isinstance(item, dict):
+                collected.append({
+                    "section": section,
+                    "line": item.get("line"),
+                    "severity": item.get("severity"),
+                    "issue": item.get("issue"),
+                    "description": item.get("description"),
+                    "suggestion": item.get("suggestion"),
+                })
+    return collected
+
+
 @router.post("/fix")
 def generate_fixed_code(body: FixIn, user=Depends(current_user)):
     if not body.code.strip():
         raise HTTPException(400, "Paste or upload some Python code first.")
-    return fix_code(body.code)
+
+    if body.issues is not None:
+        issues = [item.model_dump() for item in body.issues]
+    else:
+        analysis = run_analysis(body.code)
+        report = generate_report(analysis)
+        issues = _collect_issues_from_report(report)
+
+    if not issues:
+        rule_res = fix_code(body.code)
+        if rule_res.get("changed"):
+            return rule_res
+        return {
+            "fixed_code": "",
+            "changed": False,
+            "changes": [],
+            "notes": [
+                {
+                    "en": "No issues were detected to fix.",
+                    "ar": "لم يتم اكتشاف أي أخطاء تحتاج إلى تصحيح.",
+                }
+            ],
+        }
+
+    try:
+        return fix_code_with_ai(
+            body.code,
+            issues=issues,
+            language=body.language,
+        )
+    except GrokAPIError as err:
+        raise HTTPException(status_code=err.status_code, detail=err.detail) from err
 
 
 @router.get("/history")
