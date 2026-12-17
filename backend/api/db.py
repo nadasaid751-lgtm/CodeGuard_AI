@@ -1,3 +1,4 @@
+
 """SQLite storage for users and analysis history (standard library only)."""
 
 import os
@@ -8,7 +9,15 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def data_dir():
-    path = os.environ.get("CODEGUARD_DATA_DIR") or os.path.join(BACKEND_DIR, "data")
+    # Vercel's application directory is read-only.
+    # /tmp is writable, but its contents are temporary.
+    if os.environ.get("CODEGUARD_DATA_DIR"):
+        path = os.environ["CODEGUARD_DATA_DIR"]
+    elif os.environ.get("VERCEL"):
+        path = "/tmp/codeguard-data"
+    else:
+        path = os.path.join(BACKEND_DIR, "data")
+
     os.makedirs(path, exist_ok=True)
     return path
 
