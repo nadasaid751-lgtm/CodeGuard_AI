@@ -330,6 +330,42 @@ def _collect_loop_comprehensions(tree, source):
     return matches
 
 
+
+
+def _find_division_by_zero(tree):
+    """Find division, floor division, or modulo by a constant zero."""
+    findings = []
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.BinOp):
+            continue
+
+        if not isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)):
+            continue
+
+        divisor = node.right
+        is_zero = (
+            isinstance(divisor, ast.Constant)
+            and not isinstance(divisor.value, bool)
+            and divisor.value == 0
+        )
+
+        if (
+            isinstance(divisor, ast.UnaryOp)
+            and isinstance(divisor.op, (ast.UAdd, ast.USub))
+            and isinstance(divisor.operand, ast.Constant)
+        ):
+            is_zero = (
+                not isinstance(divisor.operand.value, bool)
+                and divisor.operand.value == 0
+            )
+
+        if is_zero:
+            findings.append(node)
+
+    return findings
+
+
 def fix_code(code: str) -> dict:
     """
     Analyze Python code statically and return a corrected version with change summaries.
@@ -373,6 +409,20 @@ def fix_code(code: str) -> dict:
                 "changes": changes,
                 "notes": notes,
             }
+
+    # Detect division by zero without guessing an unsafe correction.
+    for node in _find_division_by_zero(tree):
+        notes.append({
+            "en": (
+                f"Line {node.lineno}: division by zero detected. "
+                "The correct divisor is unknown, so manual review is required."
+            ),
+            "ar": (
+                f"السطر {node.lineno}: تم اكتشاف قسمة على صفر. "
+                "لا يمكن تحديد المقسوم عليه الصحيح تلقائيًا؛ "
+                "يرجى مراجعة السطر يدويًا."
+            ),
+        })
 
     offsets = _line_offset_table(working)
     edits = []  # (start, end, replacement)
