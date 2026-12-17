@@ -1,3 +1,4 @@
+
 import ast
 import os
 import tempfile
@@ -25,6 +26,7 @@ SUGGESTIONS = {
     "high-complexity": "Simplify the function by extracting helper functions and reducing nested conditions and branches.",
 }
 
+
 # Severity Classification
 def _get_severity(category):
     if category in ("fatal", "error"):
@@ -32,6 +34,7 @@ def _get_severity(category):
     if category == "warning":
         return "Medium"
     return "Low"
+
 
 # Issue Detection
 def _make_issue(issue, line, severity, description, suggestion=None):
@@ -47,8 +50,10 @@ def _make_issue(issue, line, severity, description, suggestion=None):
         ),
     }
 
+
 def _severity_rank(severity):
     return {"Low": 1, "Medium": 2, "High": 3}.get(severity, 1)
+
 
 # AST Visitor
 class QualityASTVisitor(ast.NodeVisitor):
@@ -80,6 +85,7 @@ class QualityASTVisitor(ast.NodeVisitor):
             + len(node.args.args)
             + len(node.args.kwonlyargs)
         )
+
         if node.args.vararg:
             argument_count += 1
         if node.args.kwarg:
@@ -121,6 +127,7 @@ class QualityASTVisitor(ast.NodeVisitor):
             )
             for child in ast.walk(node)
         )
+
         if complexity > 10:
             self.add_issue(
                 "high-complexity",
@@ -130,7 +137,6 @@ class QualityASTVisitor(ast.NodeVisitor):
             )
 
         self._check_unreachable_in_body(node.body)
-
         self.generic_visit(node)
 
     def visit_AsyncFunctionDef(self, node):
@@ -145,6 +151,7 @@ class QualityASTVisitor(ast.NodeVisitor):
                 f"Class name '{node.name}' should use PascalCase.",
                 "Low",
             )
+
         self._check_unreachable_in_body(node.body)
         self.generic_visit(node)
 
@@ -157,10 +164,12 @@ class QualityASTVisitor(ast.NodeVisitor):
                 "A bare except clause catches almost every exception and can hide unexpected errors.",
                 "Medium",
             )
+
         self.generic_visit(node)
 
     def _check_unreachable_in_body(self, statements):
         terminated = False
+
         for statement in statements:
             if terminated:
                 self.add_issue(
@@ -169,11 +178,20 @@ class QualityASTVisitor(ast.NodeVisitor):
                     "This statement appears after a statement that ends the current code path.",
                     "Medium",
                 )
-            if isinstance(statement, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+
+            if isinstance(
+                statement,
+                (ast.Return, ast.Raise, ast.Break, ast.Continue)
+            ):
                 terminated = True
+
             elif isinstance(statement, ast.If):
                 body_ends = self._block_terminates(statement.body)
-                else_ends = bool(statement.orelse) and self._block_terminates(statement.orelse)
+                else_ends = (
+                    bool(statement.orelse)
+                    and self._block_terminates(statement.orelse)
+                )
+
                 if body_ends and else_ends:
                     terminated = True
 
@@ -181,23 +199,24 @@ class QualityASTVisitor(ast.NodeVisitor):
     def _block_terminates(statements):
         if not statements:
             return False
+
         last = statements[-1]
+
         if isinstance(last, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
             return True
+
         if isinstance(last, ast.If):
             return (
                 QualityASTVisitor._block_terminates(last.body)
                 and bool(last.orelse)
                 and QualityASTVisitor._block_terminates(last.orelse)
             )
+
         return False
 
     def visit_Module(self, node):
         self._check_unreachable_in_body(node.body)
         self.generic_visit(node)
-
-    def visit_FunctionDef_body_placeholder(self):
-        return None
 
     def visit_If(self, node):
         self._check_unreachable_in_body(node.body)
@@ -220,9 +239,12 @@ class QualityASTVisitor(ast.NodeVisitor):
         self._check_unreachable_in_body(node.body)
         self._check_unreachable_in_body(node.orelse)
         self._check_unreachable_in_body(node.finalbody)
+
         for handler in node.handlers:
             self._check_unreachable_in_body(handler.body)
+
         self.generic_visit(node)
+
 
 # Function & Line Location
 def _find_function_name(tree, line):
@@ -231,21 +253,26 @@ def _find_function_name(tree, line):
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             end_line = getattr(node, "end_lineno", node.lineno)
+
             if node.lineno <= line <= end_line:
                 matches.append((end_line - node.lineno, node.name))
 
     return min(matches)[1] if matches else "Module level"
 
+
 def _add_function_locations(issues, tree):
     for item in issues:
         item["function"] = _find_function_name(tree, item["line"])
+
     return issues
+
 
 # AST Analysis
 def _analyze_ast(tree):
     visitor = QualityASTVisitor()
     visitor.visit(tree)
     return visitor.issues
+
 
 # Pylint Static Analysis
 def _analyze_pylint(temp_file):
@@ -276,8 +303,12 @@ def _analyze_pylint(temp_file):
     pylint_score = getattr(result.linter.stats, "global_note", 0.0)
 
     issues = []
+
     for message in reporter.messages:
-        symbol = getattr(message, "symbol", None) or getattr(message, "msg_id", "pylint-message")
+        symbol = (
+            getattr(message, "symbol", None)
+            or getattr(message, "msg_id", "pylint-message")
+        )
         category = getattr(message, "category", "convention")
         line = getattr(message, "line", 1)
         description = getattr(message, "msg", str(message))
@@ -293,6 +324,7 @@ def _analyze_pylint(temp_file):
 
     return float(pylint_score), issues
 
+
 # Duplicate Removal
 def _merge_issues(ast_issues, pylint_issues):
     merged = {}
@@ -305,6 +337,7 @@ def _merge_issues(ast_issues, pylint_issues):
             continue
 
         current = merged[key]
+
         if _severity_rank(item["severity"]) > _severity_rank(current["severity"]):
             current["severity"] = item["severity"]
 
@@ -314,28 +347,31 @@ def _merge_issues(ast_issues, pylint_issues):
         if item["suggestion"] and len(item["suggestion"]) > len(current["suggestion"]):
             current["suggestion"] = item["suggestion"]
 
-    # Line-by-Line Sorting
     return sorted(
         merged.values(),
         key=lambda issue: (issue["line"], issue["issue"])
     )
 
+
 # Quality Scoring
 def _calculate_score(pylint_score, ast_issues, merged_issues):
-    pylint_score = max(0.0, min(10.0, float(pylint_score)))
-
-    ast_only_symbols = {
-        "mutable-default-argument",
-        "high-complexity",
+    """Calculate a balanced quality score based on issue severity."""
+    penalties = {
+        "Low": 0.25,
+        "Medium": 1.0,
+        "High": 2.0,
     }
 
-    extra_penalty = sum(
-        0.7 if item["severity"] == "Medium" else 0.3
-        for item in ast_issues
-        if item["issue"] in ast_only_symbols
+    total_penalty = sum(
+        penalties.get(item["severity"], 0.25)
+        for item in merged_issues
     )
 
-    return round(max(0.0, min(10.0, pylint_score - extra_penalty)), 2)
+    # Prevent excessive penalties from many minor issues.
+    total_penalty = min(total_penalty, 8.0)
+
+    return round(max(2.0, 10.0 - total_penalty), 2)
+
 
 # Error Handling & Temp Cleanup
 def analyze_quality(code):
@@ -347,6 +383,7 @@ def analyze_quality(code):
 
     try:
         syntax_tree = ast.parse(code)
+
     except SyntaxError as error:
         return {
             "agent": AGENT_NAME,
@@ -374,7 +411,12 @@ def analyze_quality(code):
 
         all_issues = _merge_issues(ast_issues, pylint_issues)
         all_issues = _add_function_locations(all_issues, syntax_tree)
-        score = _calculate_score(pylint_score, ast_issues, all_issues)
+
+        score = _calculate_score(
+            pylint_score,
+            ast_issues,
+            all_issues
+        )
 
         return {
             "agent": AGENT_NAME,
