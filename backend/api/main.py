@@ -1,3 +1,4 @@
+
 """CodeGuard AI web API.  Run from the backend folder:
 
     uvicorn api.main:app --reload
@@ -6,6 +7,7 @@ It also serves the ../frontend folder, so http://127.0.0.1:8000 is the whole app
 """
 
 import os
+import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -13,6 +15,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .db import BACKEND_DIR, init_db
+
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
 from .routes_analysis import router as analysis_router
 from .routes_auth import router as auth_router
 
