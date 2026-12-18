@@ -57,13 +57,20 @@ SYSTEM_PROMPT = (
 FIXER_SYSTEM_PROMPT = (
     "You are CodeGuard AI Code Fixer. Your only job is to fix Python code.\n"
     "Rules:\n"
-    "- Fix ALL reported bugs, security vulnerabilities, quality issues, and syntax errors.\n"
+    "- Fix reported bugs, security vulnerabilities, quality issues, and syntax errors.\n"
     "- Preserve the original program's intended behavior, indentation (4 spaces), and line breaks.\n"
-    "- Return the COMPLETE corrected Python file—never use placeholders like '# ... rest of code'.\n"
+    "- Return the COMPLETE corrected Python file. Never use placeholders.\n"
     "- Output ONLY the corrected Python code inside a single ```python fenced Markdown code block.\n"
-    "- Do NOT include prose, explanations, markdown headings, or conversational text.\n"
+    "- Do NOT include prose, explanations, headings, or conversational text.\n"
     "- Do NOT return the unfixed original code unchanged.\n"
-    "- Never execute user-submitted code."
+    "- Never execute user-submitted code.\n"
+    "- NEVER introduce eval() or exec() into the corrected code.\n"
+    "- NEVER create a custom safe_eval function or use restricted eval as a workaround.\n"
+    "- Replace hardcoded passwords, API keys, and secrets with os.environ.get() where appropriate.\n"
+    "- Add import os if environment variables are used and the import is missing.\n"
+    "- Do not claim a security issue is fixed unless the generated code actually addresses it.\n"
+    "- Do not remove security checks or weaken validation to silence warnings.\n"
+    "- If a safe automatic fix is not possible, preserve the original behavior and avoid inventing an unsafe workaround.\n"
 )
 
 _FENCE_RE = re.compile(
@@ -354,6 +361,24 @@ def _extract_code_from_markdown(reply: str) -> str:
     except SyntaxError:
         return ""
 
+def _has_unsafe_dynamic_execution(code: str) -> bool:
+    """Detect direct eval() and exec() calls in generated Python code."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return True
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+
+            if isinstance(func, ast.Name) and func.id in {"eval", "exec"}:
+                return True
+
+            if isinstance(func, ast.Attribute) and func.attr in {"eval", "exec"}:
+                return True
+
+    return False
 
 def _format_issues_for_prompt(issues: list[dict] | None) -> str:
     if not issues:
@@ -372,6 +397,7 @@ def _format_issues_for_prompt(issues: list[dict] | None) -> str:
             parts.append(f"Suggested fix: {sug}")
         lines.append(" ".join(parts))
     return "\n".join(lines)
+
 
 
 def fix_code_with_ai(
@@ -412,6 +438,12 @@ def fix_code_with_ai(
         raise GrokAPIError(
             502,
             "AI returned fixed code with invalid Python syntax. Please try again.",
+        )
+
+    if _has_unsafe_dynamic_execution(fixed_code):
+        raise GrokAPIError(
+            502,
+            "AI generated code containing eval() or exec(). The result was rejected for safety.",
         )
 
     if issues_list and fixed_code.strip() == normalized_original.strip():
