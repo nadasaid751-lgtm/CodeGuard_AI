@@ -1,4 +1,4 @@
-"""Shared dependency: the logged-in user."""
+"""Shared dependency: the logged-in, email-verified user."""
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -18,7 +18,7 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)):
     with connect() as conn:
         row = conn.execute(
             """
-            SELECT id, username, email
+            SELECT id, username, email, email_verified
             FROM users
             WHERE id = %s
             """,
@@ -27,5 +27,11 @@ def current_user(creds: HTTPAuthorizationCredentials | None = Depends(_bearer)):
 
     if row is None:
         raise HTTPException(401, "Please sign in again.")
+
+    if not row["email_verified"]:
+        raise HTTPException(
+            403,
+            "Please verify your email address before accessing this feature.",
+        )
 
     return row

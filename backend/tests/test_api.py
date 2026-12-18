@@ -3,6 +3,8 @@
 import os
 import sys
 
+from urllib.parse import parse_qs, urlparse
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,6 +13,7 @@ sys.path.insert(0, ROOT)
 
 from api.main import app  # noqa: E402
 from api.db import connect
+import utils.email_service as email_service  # noqa: E402
 
 
 CODE = "import subprocess\nsubprocess.call('ls', shell=True)\n"
@@ -23,17 +26,34 @@ def client(monkeypatch):
         pytest.skip("TEST_DATABASE_URL is not set")
 
     monkeypatch.setenv("DATABASE_URL", test_url)
+    sent_tokens = {}
+
+    def _fake_send(*, to_email, username, verify_url, otp, language="en"):
+        qs = parse_qs(urlparse(verify_url).query)
+        sent_tokens[to_email.lower()] = {"token": qs["verify_token"][0], "otp": otp}
+        return {"sent": True, "message_id": "test-msg-id"}
+
+    monkeypatch.setattr(email_service, "send_verification_email", _fake_send)
+    import api.routes_auth as routes_auth
+    monkeypatch.setattr(routes_auth, "send_verification_email", _fake_send)
 
     with TestClient(app) as c:
+        c._sent_tokens = sent_tokens
         with connect() as conn:
-            conn.execute("TRUNCATE TABLE analyses, users RESTART IDENTITY CASCADE")
+            conn.execute("TRUNCATE TABLE email_verifications, analyses, users RESTART IDENTITY CASCADE")
         yield c
 
 
 def signup(client, name="sara", email="sara@example.com", pw="password123"):
     r = client.post("/api/auth/register", json={"username": name, "email": email, "password": pw})
     assert r.status_code == 201, r.text
-    return {"Authorization": "Bearer " + r.json()["token"]}
+    assert r.json()["verification_required"] is True
+    token = client._sent_tokens[email.lower()]["token"]
+    vr = client.post("/api/auth/verify-email", json={"token": token})
+    assert vr.status_code == 200, vr.text
+    lr = client.post("/api/auth/login", json={"identifier": email, "password": pw})
+    assert lr.status_code == 200, lr.text
+    return {"Authorization": "Bearer " + lr.json()["token"]}
 
 
 def test_register_login_and_me(client):

@@ -339,6 +339,11 @@ details.codeview summary { cursor: pointer; font-weight: 600; color: var(--accen
 .acc-dl dt { color: var(--muted); font-weight: 600; }
 .acc-dl dd { margin: 0; font-weight: 700; }
 .modal-actions { display: flex; justify-content: flex-end; }
+.verify-actions { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
+.verify-actions .btn { width: 100%; }
+.acc-badge { display: inline-block; margin-inline-start: .4rem; padding: .1rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 700; vertical-align: middle; }
+.acc-badge.verified { background: var(--accent-bg); color: var(--accent-ink); }
+.acc-badge.unverified { background: var(--surface-tint); color: var(--ink); border: 1px solid var(--purple-300); }
 
 /* ---------- AI Assistant chat ---------- */
 .chat-page { display: flex; flex-direction: column; min-height: calc(100vh - 1rem); padding-bottom: 1.5rem; }

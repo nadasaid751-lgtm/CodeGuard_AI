@@ -1,4 +1,4 @@
-"""AI Assistant chat route powered by the official xAI Grok API."""
+"""AI Assistant chat route powered by Groq."""
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api", tags=["chat"])
 
 @router.post("/chat")
 def chat(body: ChatIn, user=Depends(current_user)):
-    """Forward an authenticated chat turn to xAI Grok without exposing credentials."""
+    """Forward an authenticated chat turn to Groq without exposing credentials."""
     try:
         return ask_grok(
             message=body.message,

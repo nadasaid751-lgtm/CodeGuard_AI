@@ -262,3 +262,90 @@ def test_chat_rate_limit_timeout_and_upstream_errors(authed_client, monkeypatch)
 
     monkeypatch.setattr(grok_client.httpx, "Client", _ServerErrorClient)
     assert authed_client.post("/api/chat", json={"message": "hello"}).status_code == 502
+
+
+def test_chat_specialized_scope_allows_programming_debugging_security_and_greetings(authed_client, monkeypatch):
+    captured_prompts = []
+
+    class _FakeClient:
+        def __init__(self, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            captured_prompts.append(json["messages"])
+            return _FakeResponse(
+                200,
+                {
+                    "model": "openai/gpt-oss-120b",
+                    "choices": [{"message": {"role": "assistant", "content": "Technical answer."}}],
+                },
+            )
+
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key")
+    monkeypatch.setattr(grok_client.httpx, "Client", _FakeClient)
+
+    valid_queries = [
+        ("How do Python list comprehensions work?", "en"),
+        ("Why does my code raise TypeError: 'NoneType' object is not subscriptable?", "en"),
+        ("How can I prevent SQL injection and XSS in FastAPI?", "en"),
+        ("Hello!", "en"),
+        ("مرحبا، كيف أصحح خطأ SyntaxError في بايثون؟", "ar"),
+    ]
+    for msg, lang in valid_queries:
+        res = authed_client.post("/api/chat", json={"message": msg, "language": lang})
+        assert res.status_code == 200
+        assert res.json()["reply"] == "Technical answer."
+
+    assert len(captured_prompts) == len(valid_queries)
+    sys_prompt = captured_prompts[0][0]["content"]
+    assert "specialized software engineering" in sys_prompt
+    assert "NEVER pretend to have live/real-time information" in sys_prompt
+
+
+def test_chat_rejects_unrelated_topics_without_calling_groq(authed_client, monkeypatch):
+    called = False
+
+    class _ShouldNotBeCalledClient:
+        def __init__(self, timeout=None):
+            nonlocal called
+            called = True
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            raise AssertionError("Groq API must not be called for clearly off-topic queries")
+
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key")
+    monkeypatch.setattr(grok_client.httpx, "Client", _ShouldNotBeCalledClient)
+
+    res_en = authed_client.post(
+        "/api/chat",
+        json={"message": "What is the weather forecast today?", "language": "en"},
+    )
+    assert res_en.status_code == 200
+    assert "programming-focused" in res_en.json()["reply"] or "specialized in programming" in res_en.json()["reply"]
+
+    res_ar = authed_client.post(
+        "/api/chat",
+        json={"message": "ما هي حالة الطقس اليوم؟", "language": "ar"},
+    )
+    assert res_ar.status_code == 200
+    assert "متخصص في البرمجة" in res_ar.json()["reply"]
+
+    res_sports = authed_client.post(
+        "/api/chat",
+        json={"message": "Who won the football match yesterday?", "language": "en"},
+    )
+    assert res_sports.status_code == 200
+    assert "CodeGuard AI" in res_sports.json()["reply"]
+    assert called is False

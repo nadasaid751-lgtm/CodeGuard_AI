@@ -67,13 +67,26 @@ Development with auto-reload: `cd backend && uvicorn api.main:app --reload`.
 
 Optional environment variables: `CODEGUARD_SECRET` (JWT secret, otherwise a random one is saved in `backend/data/secret.key`), `CODEGUARD_TOKEN_HOURS` (default 24), `CODEGUARD_CORS` (allowed origins, default `*`), `CODEGUARD_DATA_DIR`.
 
+### Required Environment Variables (`.env`)
+Copy `.env.example` to `.env` in the project root and configure:
+- `DATABASE_URL`: PostgreSQL connection string.
+- `GROQ_API_KEY`: Groq API key for AI Assistant & AI Code Fixer (`GROQ_MODEL` optional, default `openai/gpt-oss-120b`).
+- `BREVO_API_KEY`: Brevo (formerly Sendinblue) Transactional API v3 key used to send email verification links and 6-digit OTP codes.
+- `BREVO_SENDER_EMAIL`: Verified sender email address in your Brevo account.
+- `BREVO_SENDER_NAME` (optional, default `CodeGuard AI`), `APP_BASE_URL` (optional, e.g. `http://127.0.0.1:8000`).
+- `EMAIL_VERIFY_EXPIRE_MINUTES` (default `30`), `EMAIL_RESEND_COOLDOWN_SECONDS` (default `60`), `EMAIL_RESEND_MAX_PER_HOUR` (default `5`).
+
 ## API
 | Method | Path | Needs login | Job |
 |---|---|---|---|
-| POST | `/api/auth/register` | no | Create account, returns token |
-| POST | `/api/auth/login` | no | Sign in with username or email |
-| GET | `/api/auth/me` | yes | Current user |
+| POST | `/api/auth/register` | no | Create account and send Brevo verification email |
+| POST | `/api/auth/verify-email` | no | Verify email using link token or 6-digit OTP |
+| POST | `/api/auth/resend-verification` | no | Resend verification email (rate limited) |
+| POST | `/api/auth/login` | no | Sign in with username or email (verified accounts only) |
+| GET | `/api/auth/me` | yes | Current verified user |
 | POST | `/api/analyze` | yes | Analyze code and save it to history |
+| POST | `/api/fix` | yes | Generate AI-fixed Python code |
+| POST | `/api/chat` | yes | Specialized programming AI Assistant chat |
 | GET | `/api/history` | yes | List your analyses |
 | GET / DELETE | `/api/history/{id}` | yes | Open or delete one analysis |
 | DELETE | `/api/history` | yes | Clear your history |

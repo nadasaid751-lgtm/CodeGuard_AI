@@ -19,16 +19,27 @@ _PROJECT_ROOT = os.path.dirname(
 _DOTENV_PATH = os.path.join(_PROJECT_ROOT, ".env")
 
 SYSTEM_PROMPT = (
-    "You are CodeGuard AI Assistant, a knowledgeable and practical software "
-    "engineering and cybersecurity assistant inside the CodeGuard AI platform.\n"
-    "Capabilities:\n"
-    "- Answer programming questions clearly and accurately.\n"
-    "- Explain Python and other programming languages line by line.\n"
-    "- Debug code, explain errors, and suggest corrected code.\n"
-    "- Generate clean and secure code.\n"
-    "- Help with FastAPI, HTML, CSS, JavaScript, SQL, Git, and cybersecurity.\n"
+    "You are CodeGuard AI Assistant, a specialized software engineering, "
+    "programming, and cybersecurity assistant inside the CodeGuard AI platform.\n"
+    "Allowed Topics & Capabilities:\n"
+    "- Python and other programming languages (syntax, best practices, examples).\n"
+    "- Debugging and fixing code errors, exceptions, and logic bugs.\n"
+    "- Code explanation (including line-by-line walkthroughs) and code review.\n"
+    "- Bug detection, static analysis findings, and code quality improvements.\n"
+    "- Cybersecurity and secure coding (OWASP, injection prevention, auth, secrets).\n"
+    "- Software development concepts, algorithms, data structures, APIs, and databases.\n"
+    "- Questions directly related to CodeGuard AI features and reports.\n"
     "- Respond naturally in Arabic or English, matching the user's language.\n"
     "- Maintain context across follow-up turns.\n"
+    "Scope & Honesty Rules:\n"
+    "- Allow brief greetings and polite conversation (e.g. hello, thanks, مرحبا, شكرا), "
+    "and invite the user to share a programming question or code snippet.\n"
+    "- For unrelated topics (such as weather, sports, general news, entertainment, "
+    "cooking recipes, horoscopes, politics, or personal non-technical advice), politely "
+    "explain that CodeGuard AI is a programming-focused assistant and redirect the "
+    "user to a supported software or security topic.\n"
+    "- NEVER pretend to have live/real-time information, internet browsing, external "
+    "data feeds, or capabilities that are not implemented.\n"
     "Formatting & Safety Rules:\n"
     "- Never execute user-submitted code; analyze it statically.\n"
     "- Always place code examples inside standard fenced Markdown code blocks "
@@ -210,12 +221,80 @@ def _post_groq_chat(messages: list[dict], *, temperature: float = 0.3) -> dict:
     }
 
 
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+
+_TECH_SIGNALS_RE = re.compile(
+    r"(?:```|~~~|\b(?:def|class|import|from|return|async|await|try|except|select|insert|update|delete|"
+    r"python|javascript|typescript|java|c\+\+|csharp|php|ruby|golang|rust|sql|nosql|postgres|sqlite|"
+    r"html|css|fastapi|django|flask|react|node|git|github|docker|linux|bash|api|rest|json|xml|yaml|"
+    r"code|coding|program|programming|script|function|method|variable|loop|array|list|dict|tuple|"
+    r"bug|bugs|debug|debugging|error|exception|traceback|syntax|fix|refactor|lint|pylint|bandit|"
+    r"security|cybersecurity|secure|vulnerability|exploit|xss|csrf|ssrf|sql\s*injection|auth|jwt|hash|"
+    r"algorithm|algorithms|data\s*structure|complexity|database|databases|query|schema|table|index|"
+    r"server|backend|frontend|http|https|regex|test|pytest|unit\s*test|codeguard)\b|"
+    r"كود|أكواد|برمجة|برمجي|مطور|بايثون|جافاسكريبت|دالة|متغير|خطأ|أخطاء|تصحيح|مراجعة|تحليل|"
+    r"ثغرة|ثغرات|أمان|الأمن|السيبراني|سيبراني|قاعدة\s*بيانات|قواعد\s*البيانات|استعلام|خوارزمية|"
+    r"خوارزميات|هياكل\s*البيانات|مصفوفة|واجهة|خادم|اختبار|تشفير|مصادقة)",
+    re.IGNORECASE,
+)
+
+_CODE_SYNTAX_RE = re.compile(
+    r"(?:[A-Za-z_]\w*\s*\([^)]*\)|</?[a-zA-Z][a-zA-Z0-9-]*>|==|!=|<=|>=|=>|:=|;\s*$)",
+    re.MULTILINE,
+)
+
+_OFF_TOPIC_RE = re.compile(
+    r"(?:\b(?:weather|forecast|temperature|rain|sunny|cloudy|humidity|wind\s+speed|climate|"
+    r"football|soccer|basketball|tennis|cricket|champions\s+league|world\s+cup|match\s+score|who\s+won|"
+    r"breaking\s+news|latest\s+news|politics|election|president|stock\s+price|horoscope|zodiac|"
+    r"recipe|cook|cooking|calories|diet|movie|movies|song|songs|celebrity|dating|love\s+advice)\b|"
+    r"الطقس|حالة\s*الطقس|درجة\s*الحرارة|الأرصاد|أمطار|الجو\s*(?:اليوم|غدا|غدًا|بكرة)|"
+    r"مباراة|كرة\s*القدم|الدوري|المنتخب|من\s*فاز|نتيجة\s*المباراة|"
+    r"الأخبار|أخبار\s*(?:اليوم|العالم|السياسة)|انتخابات|سعر\s*(?:الذهب|الدولار|الأسهم)|"
+    r"الأبراج|حظك\s*اليوم|وصفة\s*(?:طبخ|أكل)|طريقة\s*عمل\s*(?:البيتزا|الأكل|الكيك)|أفلام|أغاني)",
+    re.IGNORECASE,
+)
+
+
+def _is_off_topic_query(message: str) -> bool:
+    """Return True when the message is clearly unrelated to programming or CodeGuard AI."""
+    text = (message or "").strip()
+    if not text:
+        return False
+    if _TECH_SIGNALS_RE.search(text) or _CODE_SYNTAX_RE.search(text):
+        return False
+    return bool(_OFF_TOPIC_RE.search(text))
+
+
+def _off_topic_reply(message: str, language: str) -> str:
+    use_ar = bool(_ARABIC_RE.search(message or "")) or language == "ar"
+    if use_ar:
+        return (
+            "مرحبًا! أنا مساعد **CodeGuard AI**، وأنا متخصص في البرمجة، اكتشاف وتصحيح الأخطاء، "
+            "مراجعة وشرح الأكواد، الأمن السيبراني، الخوارزميات، وقواعد البيانات. "
+            "لا أستطيع الإجابة عن مواضيع غير تقنية أو توفير معلومات مباشرة مثل حالة الطقس أو الأخبار أو الرياضة.\n\n"
+            "يمكنك سؤالي عن بايثون، تصحيح كود به أخطاء، تأمين تطبيقك، أو أي ميزة داخل CodeGuard AI!"
+        )
+    return (
+        "Hello! I am the **CodeGuard AI Assistant**, specialized in programming, debugging, "
+        "code review and explanation, cybersecurity, algorithms, databases, and CodeGuard AI features. "
+        "I do not handle unrelated topics or have access to live information such as weather, sports, or news.\n\n"
+        "Feel free to ask a programming question or paste your code for analysis, explanation, or fixes!"
+    )
+
+
 def ask_grok(
     message: str,
     history: list[dict] | None = None,
     language: str = "en",
 ) -> dict:
-    """Send a conversation turn to Groq."""
+    """Send a conversation turn to Groq after enforcing specialized programming scope."""
+    if _is_off_topic_query(message):
+        return {
+            "reply": _off_topic_reply(message, language),
+            "model": "codeguard-scope-guard",
+        }
+
     lang_hint = (
         "The user's UI language is Arabic. Reply in Arabic unless they write "
         "in English or request another language."

@@ -32,7 +32,14 @@ async function api(path, { method = "GET", body, auth = true } = {}) {
   if (!res.ok) {
     let msg = data.detail;
     if (Array.isArray(msg)) msg = msg.map(e => String(e.msg).replace(/^Value error, /, "")).join(" ");
-    throw new Error(translateBackendError(msg) || `${t("err_generic")} (${res.status}).`);
+    if (res.status === 403 && auth && typeof msg === "string" && msg.toLowerCase().includes("verify your email")) {
+      session.clear();
+      location.href = "index.html";
+    }
+    const err = new Error(translateBackendError(msg) || `${t("err_generic")} (${res.status}).`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
   return data;
 }
@@ -157,6 +164,7 @@ function openAccountModal(initialTab = "profile") {
             <div class="acc-avatar lg">${esc((user.username || "?").slice(0, 1).toUpperCase())}</div>
             <div>
               <strong>${esc(user.username || "-")}</strong>
+              <span class="acc-badge ${user.email_verified ? "verified" : "unverified"}">${esc(user.email_verified ? t("account_verified_badge") : t("account_unverified_badge"))}</span>
               <div class="muted-text">${esc(user.email || "-")}</div>
             </div>
           </div>
@@ -215,10 +223,19 @@ function openAccountModal(initialTab = "profile") {
             username: modal.querySelector("#acc-reg-user").value,
             email: modal.querySelector("#acc-reg-email").value,
             password: pw,
+            language: window.cgI18n.getLang(),
           },
         });
-        session.save(res);
-        location.reload();
+        if (res.token) {
+          session.save(res);
+          location.reload();
+        } else {
+          msgBox.className = "msg msg-ok";
+          msgBox.textContent = t("account_created_verify_msg");
+          msgBox.hidden = false;
+          createForm.reset();
+          btn.disabled = false;
+        }
       } catch (err) {
         showErr(err.message);
         btn.disabled = false;

@@ -30,7 +30,10 @@
       account_signout: "Sign out",
       account_close: "Close",
       account_created_ok: "New account created and signed in.",
+      account_created_verify_msg: "Account created! Check your email to verify your address before signing in.",
       account_switched_ok: "Signed in to the selected account.",
+      account_verified_badge: "Verified",
+      account_unverified_badge: "Unverified",
       // Login page
       auth_page_title: "Sign in - CodeGuard AI",
       auth_hero_title: "Catch bugs and security holes before your reviewer does.",
@@ -50,6 +53,18 @@
       auth_pw_mismatch: "The two passwords do not match.",
       pw_show: "Show password",
       pw_hide: "Hide password",
+      verify_title: "Verify your email",
+      verify_sub: "We sent a verification link and 6-digit code to your email.",
+      verify_email_label: "Email address",
+      verify_otp_label: "Verification code (6 digits)",
+      verify_otp_placeholder: "Enter 6-digit code",
+      verify_btn: "Verify email",
+      verify_resend_btn: "Resend verification email",
+      verify_back_btn: "Back to sign in",
+      verify_checking_msg: "Verifying your email...",
+      verify_success_msg: "Email verified successfully. You can now sign in.",
+      verify_resend_ok: "A new verification email has been sent. Check your inbox.",
+      verify_need_email: "Enter your email address first.",
       // Dashboard
       dash_page_title: "Analyze - CodeGuard AI",
       dash_title: "Analyze your code",
@@ -179,7 +194,10 @@
       account_signout: "تسجيل الخروج",
       account_close: "إغلاق",
       account_created_ok: "تم إنشاء الحساب الجديد وتسجيل الدخول بنجاح.",
+      account_created_verify_msg: "تم إنشاء الحساب! افحص بريدك الإلكتروني لتأكيد عنوانك قبل تسجيل الدخول.",
       account_switched_ok: "تم تسجيل الدخول إلى الحساب المحدد.",
+      account_verified_badge: "مُفعّل",
+      account_unverified_badge: "غير مُفعّل",
       // Login page
       auth_page_title: "تسجيل الدخول - CodeGuard AI",
       auth_hero_title: "اكتشف الأخطاء والثغرات الأمنية قبل مراجع الكود.",
@@ -199,6 +217,18 @@
       auth_pw_mismatch: "كلمتا المرور غير متطابقتين.",
       pw_show: "إظهار كلمة المرور",
       pw_hide: "إخفاء كلمة المرور",
+      verify_title: "تأكيد البريد الإلكتروني",
+      verify_sub: "أرسلنا رابط تفعيل ورمز تحقق من 6 أرقام إلى بريدك الإلكتروني.",
+      verify_email_label: "البريد الإلكتروني",
+      verify_otp_label: "رمز التحقق (6 أرقام)",
+      verify_otp_placeholder: "أدخل الرمز المكون من 6 أرقام",
+      verify_btn: "تأكيد البريد الإلكتروني",
+      verify_resend_btn: "إعادة إرسال رابط التفعيل",
+      verify_back_btn: "العودة لتسجيل الدخول",
+      verify_checking_msg: "جارٍ التحقق من بريدك الإلكتروني...",
+      verify_success_msg: "تم تأكيد البريد الإلكتروني بنجاح. يمكنك تسجيل الدخول الآن.",
+      verify_resend_ok: "تم إرسال رسالة تفعيل جديدة. يرجى فحص بريدك الإلكتروني.",
+      verify_need_email: "يرجى إدخال البريد الإلكتروني أولًا.",
       // Dashboard
       dash_page_title: "تحليل الكود - CodeGuard AI",
       dash_title: "حلّل كود بايثون الخاص بك",
@@ -548,6 +578,22 @@
     if (msg === "Wrong username/email or password.") return t("err_wrong_creds");
     if (msg === "That username or email is already registered.") return t("err_duplicate_user");
     if (msg === "Paste or upload some Python code first.") return t("err_empty_code");
+    if (msg === "Please verify your email address before signing in.") return "يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.";
+    if (msg === "Please verify your email address before accessing this feature.") return "يرجى تأكيد بريدك الإلكتروني قبل الوصول إلى هذه الميزة.";
+    if (msg === "Invalid verification token.") return "رابط أو رمز التحقق غير صالح.";
+    if (msg === "This verification token has already been used.") return "تم استخدام رابط التحقق هذا مسبقًا.";
+    if (msg === "This verification token has expired. Please request a new one.") return "انتهت صلاحية رابط التحقق. يرجى طلب رابط جديد.";
+    if (msg === "Invalid verification code or email.") return "رمز التحقق أو البريد الإلكتروني غير صحيح.";
+    if (msg === "Invalid verification code.") return "رمز التحقق غير صحيح.";
+    if (msg === "This verification code has already been used. Please request a new one.") return "تم استخدام رمز التحقق هذا مسبقًا. يرجى طلب رمز جديد.";
+    if (msg === "This verification code has expired. Please request a new one.") return "انتهت صلاحية رمز التحقق. يرجى طلب رمز جديد.";
+    if (msg === "Too many invalid attempts. Please request a new verification email.") return "تم تجاوز عدد المحاولات الخاطئة. يرجى طلب رسالة تحقق جديدة.";
+    if (msg === "This email address is already verified.") return "هذا البريد الإلكتروني مؤكّد بالفعل.";
+    if (msg === "Too many verification email requests. Please try again later.") return "تم تجاوز الحد المسموح لإعادة الإرسال. يرجى المحاولة لاحقًا.";
+    if (msg.startsWith("Please wait ") && msg.includes("seconds before requesting another verification email.")) {
+      const m = msg.match(/Please wait (\d+)/);
+      return m ? `يرجى الانتظار ${m[1]} ثانية قبل طلب رسالة تحقق أخرى.` : msg;
+    }
     return msg;
   }
 
