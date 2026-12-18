@@ -101,6 +101,8 @@ class BugVisitor(ast.NodeVisitor):
 
     def visit_BinOp(self, node):
         if isinstance(node.op, (ast.Div, ast.FloorDiv)):
+
+            # Detect division by a constant zero
             if (
                 isinstance(node.right, ast.Constant)
                 and isinstance(node.right.value, (int, float, complex))
@@ -113,6 +115,22 @@ class BugVisitor(ast.NodeVisitor):
                     "High",
                     "Division by a constant zero will raise ZeroDivisionError.",
                     "Use a non-zero divisor or check the value before division."
+                )
+
+            # Detect possible division by zero when using len()
+            elif (
+                isinstance(node.right, ast.Call)
+                and isinstance(node.right.func, ast.Name)
+                and node.right.func.id == "len"
+            ):
+                self.add_issue(
+                    "Potential Division By Zero",
+                    node,
+                    "Medium",
+                    "The divisor uses len(), which may return zero "
+                    "if the input collection is empty.",
+                    "Check that the collection is not empty before "
+                    "performing the division."
                 )
 
         if isinstance(node.op, ast.Add):
@@ -144,6 +162,7 @@ def analyze_bugs(code):
 
     try:
         tree = ast.parse(code)
+
     except SyntaxError as error:
         return [
             make_issue(
@@ -154,6 +173,7 @@ def analyze_bugs(code):
                 "Fix the syntax error before analyzing the code."
             )
         ]
+
     except Exception as error:
         return [
             make_issue(
@@ -255,6 +275,7 @@ def analyze_bugs(code):
                 issue["line"],
                 issue["description"]
             )
+
             if key not in seen:
                 seen.add(key)
                 unique_issues.append(issue)
