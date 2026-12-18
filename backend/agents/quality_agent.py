@@ -2,6 +2,7 @@
 import ast
 import os
 import tempfile
+
 from pylint.lint import Run
 from pylint.reporters import CollectingReporter
 
@@ -27,7 +28,6 @@ SUGGESTIONS = {
 }
 
 
-# Severity Classification
 def _get_severity(category):
     if category in ("fatal", "error"):
         return "High"
@@ -36,7 +36,6 @@ def _get_severity(category):
     return "Low"
 
 
-# Issue Detection
 def _make_issue(issue, line, severity, description, suggestion=None):
     """Create an issue using the agreed output schema."""
     return {
@@ -55,7 +54,6 @@ def _severity_rank(severity):
     return {"Low": 1, "Medium": 2, "High": 3}.get(severity, 1)
 
 
-# AST Visitor
 class QualityASTVisitor(ast.NodeVisitor):
     def __init__(self):
         self.issues = []
@@ -99,9 +97,12 @@ class QualityASTVisitor(ast.NodeVisitor):
                 "Medium",
             )
 
-        for default in list(node.args.defaults) + [
-            value for value in node.args.kw_defaults if value is not None
-        ]:
+        defaults = list(node.args.defaults) + [
+            value for value in node.args.kw_defaults
+            if value is not None
+        ]
+
+        for default in defaults:
             if isinstance(default, (ast.List, ast.Dict, ast.Set)):
                 self.add_issue(
                     "mutable-default-argument",
@@ -246,7 +247,6 @@ class QualityASTVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-# Function & Line Location
 def _find_function_name(tree, line):
     matches = []
 
@@ -267,14 +267,12 @@ def _add_function_locations(issues, tree):
     return issues
 
 
-# AST Analysis
 def _analyze_ast(tree):
     visitor = QualityASTVisitor()
     visitor.visit(tree)
     return visitor.issues
 
 
-# Pylint Static Analysis
 def _analyze_pylint(temp_file):
     reporter = CollectingReporter()
 
@@ -325,7 +323,6 @@ def _analyze_pylint(temp_file):
     return float(pylint_score), issues
 
 
-# Duplicate Removal
 def _merge_issues(ast_issues, pylint_issues):
     merged = {}
 
@@ -353,9 +350,9 @@ def _merge_issues(ast_issues, pylint_issues):
     )
 
 
-# Quality Scoring
 def _calculate_score(pylint_score, ast_issues, merged_issues):
-    """Calculate a balanced quality score based on issue severity."""
+    """Calculate a balanced score using Pylint and detected issue severity."""
+
     penalties = {
         "Low": 0.25,
         "Medium": 1.0,
@@ -367,13 +364,21 @@ def _calculate_score(pylint_score, ast_issues, merged_issues):
         for item in merged_issues
     )
 
-    # Prevent excessive penalties from many minor issues.
     total_penalty = min(total_penalty, 8.0)
+    issue_score = max(2.0, 10.0 - total_penalty)
 
-    return round(max(2.0, 10.0 - total_penalty), 2)
+    try:
+        pylint_score = float(pylint_score)
+    except (TypeError, ValueError):
+        pylint_score = 0.0
+
+    pylint_score = max(0.0, min(10.0, pylint_score))
+
+    final_score = (pylint_score * 0.6) + (issue_score * 0.4)
+
+    return round(max(0.0, min(10.0, final_score)), 2)
 
 
-# Error Handling & Temp Cleanup
 def analyze_quality(code):
     if not isinstance(code, str) or not code.strip():
         return {

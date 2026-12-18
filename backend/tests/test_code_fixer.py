@@ -56,7 +56,7 @@ def test_subprocess_unsafe_patterns_stay_unchanged_with_manual_review_note():
         assert "shell=True" in res["fixed_code"]
         assert any("manual" in n["en"].lower() for n in res["notes"])
 
-def test_fix_eval_and_secret_and_bare_except():
+def test_eval_secret_and_bare_except_flag_manual_review_without_unsafe_rewrites():
     code = (
         'password = "secret123"\n'
         "try:\n"
@@ -65,12 +65,15 @@ def test_fix_eval_and_secret_and_bare_except():
         "    val = None\n"
     )
     res = fix_code(code)
-    assert res["changed"] is True
-    assert "import ast" in res["fixed_code"]
-    assert "import os" in res["fixed_code"]
-    assert "ast.literal_eval(user_input)" in res["fixed_code"]
-    assert 'os.environ.get("PASSWORD", "")' in res["fixed_code"]
-    assert "except Exception:" in res["fixed_code"]
+    assert res["changed"] is False
+    assert res["fixed_code"] == code
+    assert "ast.literal_eval" not in res["fixed_code"]
+    assert "os.environ" not in res["fixed_code"]
+    assert "except Exception:" not in res["fixed_code"]
+    notes_en = " ".join(n["en"] for n in res["notes"]).lower()
+    assert "eval()" in notes_en
+    assert "hardcoded secret" in notes_en
+    assert "bare except" in notes_en
     ast.parse(res["fixed_code"])
 
 
@@ -87,8 +90,16 @@ def test_fix_mutable_default_and_loop_append_preserves_unused_import():
     assert res["changed"] is True
     assert "import json" in res["fixed_code"]
     assert "def collect(items=None):" in res["fixed_code"]
-    assert "if items is None:" in res["fixed_code"]
+    assert "if items is None:\n        items = []" in res["fixed_code"]
     assert "out = [x * 2 for x in items]" in res["fixed_code"]
+    ast.parse(res["fixed_code"])
+
+
+def test_fix_mutable_default_skips_one_liner_safely():
+    code = "def f(items=[]): return items\n"
+    res = fix_code(code)
+    assert res["changed"] is False
+    assert res["fixed_code"] == code
     ast.parse(res["fixed_code"])
 
 

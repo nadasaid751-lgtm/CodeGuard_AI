@@ -360,7 +360,7 @@ function renderNav(active) {
   _applySavedSidebarState();
   renderSidebarShell();
 
-  if (session.token && (!session.user || !session.user.email)) {
+  if (session.token && (!session.user || !session.user.email || session.user.email_verified === undefined)) {
     api("/auth/me").then(u => {
       localStorage.setItem(USER_KEY, JSON.stringify(u));
       renderSidebarShell();

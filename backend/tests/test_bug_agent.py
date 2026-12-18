@@ -95,3 +95,55 @@ def second():
 '''
     results = analyze_bugs(code)
     assert not any(issue["issue"] == "Type Mismatch" for issue in results)
+
+
+def test_detects_zero_in_variable():
+    code = """
+x = 0
+result = 10 / x
+"""
+    results = analyze_bugs(code)
+    assert any(
+        issue["issue"] == "Division By Zero"
+        and issue["severity"] == "High"
+        for issue in results
+    )
+
+
+def test_detects_zero_after_variable_reassignment():
+    code = """
+x = 10
+x = 0
+result = 5 / x
+"""
+    results = analyze_bugs(code)
+    assert any(
+        issue["issue"] == "Division By Zero"
+        and issue["severity"] == "High"
+        for issue in results
+    )
+
+
+def test_non_empty_list_does_not_report_division_by_zero():
+    code = """
+numbers = [1, 2]
+result = 10 / len(numbers)
+"""
+    results = analyze_bugs(code)
+    assert not any(
+        issue["issue"] in ("Division By Zero", "Potential Division By Zero")
+        for issue in results
+    )
+
+
+def test_empty_list_detects_division_by_zero():
+    code = """
+numbers = []
+result = 10 / len(numbers)
+"""
+    results = analyze_bugs(code)
+    assert any(
+        issue["issue"] == "Division By Zero"
+        and issue["severity"] == "High"
+        for issue in results
+    )

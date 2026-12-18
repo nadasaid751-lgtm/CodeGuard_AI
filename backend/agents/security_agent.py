@@ -58,6 +58,8 @@ def analyze_security(code):
             ],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=30,
             check=False
         )
@@ -218,4 +220,7 @@ def analyze_security(code):
     finally:
         # 10. Delete temporary file
         if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass

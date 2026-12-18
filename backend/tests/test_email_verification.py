@@ -385,6 +385,27 @@ def test_successful_otp_verification_and_wrong_otp_attempts(verify_env):
     assert ok.json()["verified"] is True
 
 
+def test_otp_lockout_after_max_invalid_attempts(verify_env):
+    client, _, sent_emails = verify_env
+
+    client.post(
+        "/api/auth/register",
+        json={"username": "karim", "email": "karim@example.com", "password": "password123"},
+    )
+    text_body = sent_emails[0]["json"]["textContent"]
+    otp = [w for w in text_body.split() if w.isdigit() and len(w) == 6][0]
+    wrong_otp = "000000" if otp != "000000" else "111111"
+
+    for _ in range(email_service.MAX_OTP_ATTEMPTS):
+        r = client.post("/api/auth/verify-email", json={"email": "karim@example.com", "otp": wrong_otp})
+        assert r.status_code == 400
+
+    # Even the valid OTP is now invalidated after exceeding max attempts
+    locked = client.post("/api/auth/verify-email", json={"email": "karim@example.com", "otp": otp})
+    assert locked.status_code == 400
+    assert "already been used" in locked.json()["detail"].lower()
+
+
 def test_invalid_missing_and_expired_tokens(verify_env):
     client, db, sent_emails = verify_env
 
